@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.10.6",
+  "checkpoint_id": "01M8HXXHN8CS8PCW6BW67Q5RXE",
+  "session_id": "f9b2e7f7-2abc-49c4-a321-f351d96ea344",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-28T20:35:35.2117994Z",
+  "branch": "claude/pen-plotter-no-join-slow",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "scripts/dxf-to-gcode/README.md",
+    "scripts/dxf-to-gcode/dxf_to_gcode.py"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-5",
+  "turn_id": "f72c880d82c0",
+  "checkpoint_transcript_start": 1400,
+  "transcript_lines_at_start": 1400,
+  "compact_transcript_start": 168,
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 4431,
+    "cache_read_tokens": 1039237,
+    "output_tokens": 4200,
+    "api_call_count": 4
+  },
+  "session_metrics": {
+    "turn_count": 2
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-11-28T20:35:35.0018717Z",
+    "agent_lines": 561,
+    "agent_removed": 0,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 0,
+    "total_committed": 561,
+    "total_lines_changed": 561,
+    "agent_percentage": 100,
+    "metric_version": 2
+  },
+  "prompt_attributions": [
+    {
+      "checkpoint_number": 1,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0
+    }
+  ]
+}

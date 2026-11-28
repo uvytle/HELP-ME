@@ -1,0 +1,27 @@
+{
+  "cli_version": "0.10.6",
+  "checkpoint_id": "01M8HXXHN8CS8PCW6BW67Q5RXE",
+  "strategy": "manual-commit",
+  "branch": "claude/pen-plotter-no-join-slow",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "scripts/dxf-to-gcode/README.md",
+    "scripts/dxf-to-gcode/dxf_to_gcode.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 4431,
+    "cache_read_tokens": 1039237,
+    "output_tokens": 4200,
+    "api_call_count": 4
+  }
+}
