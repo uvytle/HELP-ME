@@ -67,9 +67,13 @@ pen 5 mm, *then* homes X/Y so the pen can't drag across the paper. Speeds defaul
 `--z-mode home` for a normal full homing instead.
 
 Curves: arcs and splines are flattened to short segments (max error 0.05 mm, `--flatten`) and
-every point is kept. Each stroke is drawn exactly as it is in the DXF, with a pen lift between
-strokes, so sharp corners stay sharp (joining strokes into one long line lets the printer round
-the corners). `--join-tol <mm>` and `--simplify <mm>` exist as optional extras, both off by default.
+every point is kept. On the CR-10, strokes whose ends touch (`--join-tol`, 0.1 mm) are chained into
+one so the pen lifts less, and the pen **slows to `--corner-speed` (500 mm/min) for `--corner-dist`
+(2 mm) before and after every vertex that turns by `--corner-angle` (25 degrees) or more**, then
+speeds back up. That keeps corners sharp without a pen lift. Tight curves also count as corners;
+raise `--corner-angle` (say 40) to slow down less. `--join-tol 0` draws every stroke separately
+with a lift between; `--corner-speed 0` turns the slowdown off; `--simplify <mm>` is an optional
+point-thinning extra, off by default. Ender defaults: no joining, no corner slowdown.
 
 Perimeter files: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
 `pen_perimeter_cr10.gcode/.dxf`.
