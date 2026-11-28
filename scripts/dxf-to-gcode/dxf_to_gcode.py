@@ -32,9 +32,13 @@ UNIT_TO_MM = {0: 1.0, 1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0, 8: 0.0254}
 # by flags. "z_measured": False means the Z heights are placeholders.
 PRINTERS = {
     "ender3v3se": dict(label="Ender 3 V3 SE", bed=220.0, work_w=185.0, work_h=220.0,
-                       z_up=17.0, z_down=14.0, z_measured=True),
+                       z_up=17.0, z_down=14.0, z_measured=True, z_mode="home",
+                       draw_speed=2000, travel_speed=6000, z_speed=1500),
+    # CR-10: Z 0 is wherever the pen is resting on the paper when the print starts
+    # (nothing homes Z); pen-up is 5 mm above that. Fast speeds by request.
     "cr10": dict(label="Ender CR-10", bed=300.0, work_w=290.0, work_h=300.0,
-                 z_up=43.0, z_down=40.0, z_measured=True),
+                 z_up=5.0, z_down=0.0, z_measured=True, z_mode="paper",
+                 draw_speed=3500, travel_speed=9000, z_speed=3000),
 }
 BED = PRINTERS["ender3v3se"]["bed"]  # only used by tools that import this module directly
 
@@ -75,6 +79,122 @@ def bounds(polys):
     xs = [p[0] for pl, _ in polys for p in pl]
     ys = [p[1] for pl, _ in polys for p in pl]
     return min(xs), min(ys), max(xs), max(ys)
+
+
+def _rdp(pts, tol):
+    """Ramer-Douglas-Peucker on an open point list (iterative, keeps both ends)."""
+    n = len(pts)
+    if n < 3:
+        return list(pts)
+    keep = [False] * n
+    keep[0] = keep[-1] = True
+    stack = [(0, n - 1)]
+    while stack:
+        a, b = stack.pop()
+        ax, ay = pts[a]
+        bx, by = pts[b]
+        dx, dy = bx - ax, by - ay
+        seg = math.hypot(dx, dy)
+        far, far_d = -1, tol
+        for i in range(a + 1, b):
+            px, py = pts[i]
+            if seg < 1e-12:
+                d = math.hypot(px - ax, py - ay)
+            else:
+                d = abs(dx * (ay - py) - (ax - px) * dy) / seg
+            if d > far_d:
+                far, far_d = i, d
+        if far >= 0:
+            keep[far] = True
+            stack += [(a, far), (far, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def simplify_polylines(polys, tol):
+    """Thin out the many tiny segments that flattened curves produce. Keeps every shape
+    within `tol` mm of the original. Closed loops are split at their farthest point so
+    both ends of the loop survive."""
+    if tol <= 0:
+        return polys
+    out = []
+    for pl, closed in polys:
+        if len(pl) < 3:
+            out.append((pl, closed))
+        elif closed:
+            k = max(range(1, len(pl) - 1), key=lambda i: math.dist(pl[0], pl[i])) if len(pl) > 3 else 1
+            a = _rdp(pl[:k + 1], tol)
+            b = _rdp(pl[k:], tol)
+            out.append((a[:-1] + b, True))
+        else:
+            out.append((_rdp(pl, tol), False))
+    return out
+
+
+def join_polylines(polys, tol):
+    """Chain open strokes whose ends touch (within `tol` mm) into single longer strokes,
+    so the pen lifts less. No points are dropped or moved: each stroke's points are kept
+    exactly and only the touching end points are merged. A chain that comes back to its
+    own start becomes a closed loop."""
+    if tol <= 0 or len(polys) < 2:
+        return polys
+
+    def key(p):
+        return (math.floor(p[0] / tol), math.floor(p[1] / tol))
+
+    pieces = {i: [list(pl), c] for i, (pl, c) in enumerate(polys)}
+    grid = {}
+
+    def add(i, e):
+        p = pieces[i][0][0 if e == 0 else -1]
+        grid.setdefault(key(p), set()).add((i, e))
+
+    def drop(i, e):
+        p = pieces[i][0][0 if e == 0 else -1]
+        grid[key(p)].discard((i, e))
+
+    def nearest_end(p):
+        kx, ky = key(p)
+        best, best_d = None, tol
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j, e in grid.get((kx + dx, ky + dy), ()):
+                    q = pieces[j][0][0 if e == 0 else -1]
+                    d = math.hypot(p[0] - q[0], p[1] - q[1])
+                    if d <= best_d:
+                        best, best_d = (j, e), d
+        return best
+
+    for i, (pl, c) in enumerate(polys):
+        if not c:
+            add(i, 0)
+            add(i, 1)
+
+    for i in list(pieces):
+        if i not in pieces or pieces[i][1]:
+            continue
+        drop(i, 0)
+        drop(i, 1)
+        pts = pieces[i][0]
+        for flip in (False, True):
+            if flip:
+                pts.reverse()
+            while True:
+                hit = nearest_end(pts[-1])
+                if hit is None:
+                    break
+                j, e = hit
+                drop(j, 0)
+                drop(j, 1)
+                seg = pieces[j][0]
+                pts.extend((seg if e == 0 else seg[::-1])[1:])
+                del pieces[j]
+        if len(pts) > 2 and math.dist(pts[0], pts[-1]) <= tol:
+            pts[-1] = pts[0]
+            pieces[i][1] = True
+        else:
+            add(i, 0)
+            add(i, 1)
+    return [(pl, c) for pl, c in pieces.values()]
 
 
 def transform(polys, scale, dx, dy):
@@ -180,12 +300,15 @@ def write_gcode(polys, args, out):
     w("G21 ; millimetres\n")
     w("G90 ; absolute positioning\n")
     heaters_off(w)
-    if not args.manual_z:
+    if args.z_mode == "home":
         w("G28 ; home all axes (Z uses the probe, so the bed centre is probed)\n")
     else:
-        w("G28 X Y ; home X/Y only\n")
-        w("M211 S0 ; software endstops off so Z can go below the assumed start height\n")
-        w(f"G92 Z{args.z_up} ; ASSUMES the pen was manually lowered/raised to the pen-up height before starting\n")
+        # The pen is resting on the paper when the print starts: call that Z = pen-down, lift
+        # it BEFORE homing so X/Y homing can't drag it across the paper, and never home Z.
+        w("M211 S0 ; software endstops off so Z can sit at / below 0\n")
+        w(f"G92 Z{args.z_down} ; pen is on the paper right now: this height is Z{args.z_down}\n")
+        w(f"G0 Z{args.z_up} F{args.z_speed} ; lift the pen before homing X/Y\n")
+        w("G28 X Y ; home X/Y only; Z is never homed\n")
     w(f"G0 Z{args.z_up} F{args.z_speed} ; pen up\n")
     if not args.no_pause:
         # Park the pen on the front-left corner of the area it can reach, touching the
@@ -252,16 +375,20 @@ def main():
     ap.add_argument("--z-up", type=float, help="Z travel height, pen lifted (default: from --printer)")
     ap.add_argument("--z-down", type=float,
                     help="Z work height, pen on paper (default: from --printer; lower it a fraction of a mm to press harder)")
-    ap.add_argument("--draw-speed", type=int, default=2000, help="drawing feedrate mm/min (default 2000)")
-    ap.add_argument("--travel-speed", type=int, default=6000, help="pen-up feedrate mm/min (default 6000)")
-    ap.add_argument("--z-speed", type=int, default=1500, help="Z feedrate mm/min (default 1500)")
+    ap.add_argument("--draw-speed", type=int, help="drawing feedrate mm/min (default: from --printer)")
+    ap.add_argument("--travel-speed", type=int, help="pen-up feedrate mm/min (default: from --printer)")
+    ap.add_argument("--z-speed", type=int, help="Z feedrate mm/min (default: from --printer)")
+    ap.add_argument("--simplify", type=float, default=0.0,
+                    help="OPTIONAL: drop curve points that deviate less than this many mm from a straight "
+                         "line (default 0 = off, every point of every curve is kept)")
     ap.add_argument("--flatten", type=float, default=0.05,
                     help="max curve error in mm when approximating arcs/splines (default 0.05)")
-    ap.add_argument("--join-tol", type=float, default=0.05,
-                    help="don't lift the pen if the next stroke starts within this many mm (default 0.05)")
-    ap.add_argument("--manual-z", action="store_true",
-                    help="home X/Y only and treat the Z height at start as --z-up (default: full G28, which "
-                         "probes Z at the bed centre)")
+    ap.add_argument("--join-tol", type=float, default=0.1,
+                    help="strokes whose ends are within this many mm are joined into one so the pen "
+                         "doesn't lift between them (default 0.1; 0 = no joining)")
+    ap.add_argument("--z-mode", choices=["home", "paper"],
+                    help="home = full G28 (probes Z). paper = the pen rests on the paper at start and "
+                         "that height is Z-down; only X/Y are homed (default: from --printer)")
     ap.add_argument("--no-pause", action="store_true",
                     help="skip the setup pause at the front-left corner before drawing starts")
     ap.add_argument("--flip-y", action="store_true", help="mirror Y (if your drawing comes out upside-down)")
@@ -270,7 +397,7 @@ def main():
     prof = PRINTERS[args.printer]
     args.bed = prof["bed"]
     placeholder_z = not prof["z_measured"] and args.z_up is None and args.z_down is None
-    for key in ("work_w", "work_h", "z_up", "z_down"):
+    for key in ("work_w", "work_h", "z_up", "z_down", "z_mode", "draw_speed", "travel_speed", "z_speed"):
         if getattr(args, key) is None:
             setattr(args, key, prof[key])
     if placeholder_z:
@@ -334,6 +461,11 @@ def main():
                  f"(X {rx0:.1f}-{rx1:.1f}, Y {ry0:.1f}-{ry1:.1f} mm, because of the pen offset). "
                  "Use --fit or --scale.")
 
+    if args.simplify > 0:
+        polys = simplify_polylines(polys, args.simplify)
+    n_before = len(polys)
+    polys = join_polylines(polys, args.join_tol)
+    print(f"Joined touching strokes: {n_before} -> {len(polys)}")
     polys = order_polylines(polys)
     out_path = Path(args.output) if args.output else Path(args.dxf).with_suffix(".gcode")
     with open(out_path, "w", newline="\n") as f:
