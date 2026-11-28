@@ -160,3 +160,7 @@ okay the z is fine. but dont join curves, just do how they actually are because 
 ---
 
 @"D:\thesis\100_thesis_beginnings\108_penplotter\fctry_rd.dxf"
+
+---
+
+okay is there a way where i could actually have the joining where line ends meet  but when it goes to turn corners its slower?
