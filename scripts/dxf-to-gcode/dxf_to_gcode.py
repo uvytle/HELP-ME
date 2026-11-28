@@ -35,10 +35,11 @@ PRINTERS = {
                        z_up=17.0, z_down=14.0, z_measured=True, z_mode="home",
                        draw_speed=2000, travel_speed=6000, z_speed=1500),
     # CR-10: Z 0 is wherever the pen is resting on the paper when the print starts
-    # (nothing homes Z); pen-up is 5 mm above that. Fast speeds by request.
+    # (nothing homes Z); pen-up is 5 mm above that. Moves between strokes are fast, but
+    # drawing is slow because the attachment wiggles at speed.
     "cr10": dict(label="Ender CR-10", bed=300.0, work_w=290.0, work_h=300.0,
                  z_up=5.0, z_down=0.0, z_measured=True, z_mode="paper",
-                 draw_speed=3500, travel_speed=9000, z_speed=3000),
+                 draw_speed=1500, travel_speed=9000, z_speed=3000),
 }
 BED = PRINTERS["ender3v3se"]["bed"]  # only used by tools that import this module directly
 
@@ -324,7 +325,7 @@ def write_gcode(polys, args, out):
     pos = None
     for pl, closed in polys:
         x0, y0 = pl[0]
-        if pos is None or math.dist(pos, (x0, y0)) > args.join_tol:
+        if pos is None or args.join_tol <= 0 or math.dist(pos, (x0, y0)) > args.join_tol:
             if pen_down:
                 w(f"G0 Z{args.z_up} F{args.z_speed}\n")
                 pen_down = False
@@ -383,9 +384,10 @@ def main():
                          "line (default 0 = off, every point of every curve is kept)")
     ap.add_argument("--flatten", type=float, default=0.05,
                     help="max curve error in mm when approximating arcs/splines (default 0.05)")
-    ap.add_argument("--join-tol", type=float, default=0.1,
-                    help="strokes whose ends are within this many mm are joined into one so the pen "
-                         "doesn't lift between them (default 0.1; 0 = no joining)")
+    ap.add_argument("--join-tol", type=float, default=0.0,
+                    help="OPTIONAL: strokes whose ends are within this many mm are joined into one so the "
+                         "pen doesn't lift between them. Default 0 = off: every stroke is drawn exactly as "
+                         "in the DXF with a pen lift between strokes, which keeps corners sharp")
     ap.add_argument("--z-mode", choices=["home", "paper"],
                     help="home = full G28 (probes Z). paper = the pen rests on the paper at start and "
                          "that height is Z-down; only X/Y are homed (default: from --printer)")
@@ -463,9 +465,10 @@ def main():
 
     if args.simplify > 0:
         polys = simplify_polylines(polys, args.simplify)
-    n_before = len(polys)
-    polys = join_polylines(polys, args.join_tol)
-    print(f"Joined touching strokes: {n_before} -> {len(polys)}")
+    if args.join_tol > 0:
+        n_before = len(polys)
+        polys = join_polylines(polys, args.join_tol)
+        print(f"Joined touching strokes: {n_before} -> {len(polys)}")
     polys = order_polylines(polys)
     out_path = Path(args.output) if args.output else Path(args.dxf).with_suffix(".gcode")
     with open(out_path, "w", newline="\n") as f:

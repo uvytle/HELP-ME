@@ -62,14 +62,14 @@ Pick the machine with `--printer` (default `ender3v3se`):
 
 **CR-10 start:** put the pen resting on the paper before you press print. That height is
 Z 0 (pen down) and pen-up is Z 5. The file never homes Z; it sets Z0 where the pen is, lifts the
-pen 5 mm, *then* homes X/Y so the pen can't drag across the paper. Speeds default to fast
-(draw 3500, travel 9000, Z 3000 mm/min); the printer may cap Z below that on its own. Use
+pen 5 mm, *then* homes X/Y so the pen can't drag across the paper. Speeds default to
+(draw 1500 slow for accuracy, travel 9000, Z 3000 mm/min); the printer may cap Z below that on its own. Use
 `--z-mode home` for a normal full homing instead.
 
 Curves: arcs and splines are flattened to short segments (max error 0.05 mm, `--flatten`) and
-every point is kept. Strokes whose ends touch (within `--join-tol`, default 0.1 mm) are chained
-into one long stroke so the pen lifts less; no points are dropped or moved. `--simplify <mm>`
-is an optional extra that thins nearly-straight runs (off by default).
+every point is kept. Each stroke is drawn exactly as it is in the DXF, with a pen lift between
+strokes, so sharp corners stay sharp (joining strokes into one long line lets the printer round
+the corners). `--join-tol <mm>` and `--simplify <mm>` exist as optional extras, both off by default.
 
 Perimeter files: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
 `pen_perimeter_cr10.gcode/.dxf`.
