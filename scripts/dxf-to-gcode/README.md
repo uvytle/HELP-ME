@@ -58,10 +58,20 @@ Pick the machine with `--printer` (default `ender3v3se`):
 | `--printer` | Bed travel | Usable area from (0, 0) | Z up / Z down |
 |---|---|---|---|
 | `ender3v3se` | 220 x 220 | 185 x 220 mm (X x Y) | 17 / 14, measured |
-| `cr10` | 300 x 300 | 290 x 300 mm (X x Y) | 43 / 40, measured |
+| `cr10` | 300 x 300 | 290 x 300 mm (X x Y) | 5 / 0, pen starts on the paper |
 
-For the CR-10 the pen touches the paper at Z 40 after homing, so pen-down is 40 and pen-up is 43.
-Perimeter files for it: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
+**CR-10 start:** put the pen resting on the paper before you press print. That height is
+Z 0 (pen down) and pen-up is Z 5. The file never homes Z; it sets Z0 where the pen is, lifts the
+pen 5 mm, *then* homes X/Y so the pen can't drag across the paper. Speeds default to fast
+(draw 3500, travel 9000, Z 3000 mm/min); the printer may cap Z below that on its own. Use
+`--z-mode home` for a normal full homing instead.
+
+Curves: arcs and splines are flattened to short segments (max error 0.05 mm, `--flatten`) and
+every point is kept. Strokes whose ends touch (within `--join-tol`, default 0.1 mm) are chained
+into one long stroke so the pen lifts less; no points are dropped or moved. `--simplify <mm>`
+is an optional extra that thins nearly-straight runs (off by default).
+
+Perimeter files: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
 `pen_perimeter_cr10.gcode/.dxf`.
 Home the pen clear of the bed first: with a pen sticking out below the nozzle, X/Y homing
 at low Z can drag it across the paper.
