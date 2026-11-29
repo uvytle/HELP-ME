@@ -168,3 +168,7 @@ okay is there a way where i could actually have the joining where line ends meet
 ---
 
 @"D:\thesis\100_thesis_beginnings\108_penplotter\fctry_rd.dxf"
+
+---
+
+ok to refine the code: i want drawing speed to be fast, ecept for two instances: when it turns corners less than 45 degrees, then it should slow down a lot. secondly, when theres a stright line thats long, then slow down because the ink is drying and the lineweight comes out dry. okay join when curves meets at ends, but dont add any additional curves. if there are any curves that are duplicate get rid of them.
