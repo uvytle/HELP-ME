@@ -63,17 +63,23 @@ Pick the machine with `--printer` (default `ender3v3se`):
 **CR-10 start:** put the pen resting on the paper before you press print. That height is
 Z 0 (pen down) and pen-up is Z 5. The file never homes Z; it sets Z0 where the pen is, lifts the
 pen 5 mm, *then* homes X/Y so the pen can't drag across the paper. Speeds default to
-(draw 1500 slow for accuracy, travel 9000, Z 3000 mm/min); the printer may cap Z below that on its own. Use
+(draw 3500, travel 9000, Z 3000 mm/min); the printer may cap Z below that on its own. Use
 `--z-mode home` for a normal full homing instead.
 
 Curves: arcs and splines are flattened to short segments (max error 0.05 mm, `--flatten`) and
-every point is kept. On the CR-10, strokes whose ends touch (`--join-tol`, 0.1 mm) are chained into
-one so the pen lifts less, and the pen **slows to `--corner-speed` (500 mm/min) for `--corner-dist`
-(2 mm) before and after every vertex that turns by `--corner-angle` (25 degrees) or more**, then
-speeds back up. That keeps corners sharp without a pen lift. Tight curves also count as corners;
-raise `--corner-angle` (say 40) to slow down less. `--join-tol 0` draws every stroke separately
-with a lift between; `--corner-speed 0` turns the slowdown off; `--simplify <mm>` is an optional
-point-thinning extra, off by default. Ender defaults: no joining, no corner slowdown.
+every point is kept; nothing is added. Before drawing:
+- **Duplicates removed:** a stroke that repeats another one (same points, either direction) is
+  dropped so nothing is drawn twice (`--keep-duplicates` to turn off).
+- **Joined:** strokes whose ends meet (`--join-tol`, 0.1 mm) become one so the pen lifts less.
+
+CR-10 drawing speed is fast (3500 mm/min) except:
+- **Pointy corners** (inside angle under `--corner-angle`, 45 degrees; a square corner is 90):
+  `--corner-speed` 250, for `--corner-dist` 2 mm before and after the corner.
+- **Long straight lines** (`--long-line-length` 50 mm or more): `--long-line-speed` 800, so the ink
+  doesn't dry and go faint.
+Set a speed to 0 to turn that rule off. `--join-tol 0` draws every stroke separately.
+`--simplify <mm>` is an optional point-thinning extra, off by default. Ender defaults: no joining,
+no slowdowns.
 
 Perimeter files: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
 `pen_perimeter_cr10.gcode/.dxf`.

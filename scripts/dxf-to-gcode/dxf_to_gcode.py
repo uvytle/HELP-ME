@@ -34,14 +34,14 @@ PRINTERS = {
     "ender3v3se": dict(label="Ender 3 V3 SE", bed=220.0, work_w=185.0, work_h=220.0,
                        z_up=17.0, z_down=14.0, z_measured=True, z_mode="home",
                        draw_speed=2000, travel_speed=6000, z_speed=1500,
-                       join_tol=0.0, corner_speed=0),
+                       join_tol=0.0, corner_speed=0, long_line_speed=0),
     # CR-10: Z 0 is wherever the pen is resting on the paper when the print starts
     # (nothing homes Z); pen-up is 5 mm above that. Moves between strokes are fast, but
     # drawing is slow because the attachment wiggles at speed.
     "cr10": dict(label="Ender CR-10", bed=300.0, work_w=290.0, work_h=300.0,
                  z_up=5.0, z_down=0.0, z_measured=True, z_mode="paper",
-                 draw_speed=1500, travel_speed=9000, z_speed=3000,
-                 join_tol=0.1, corner_speed=500),
+                 draw_speed=3500, travel_speed=9000, z_speed=3000,
+                 join_tol=0.1, corner_speed=250, long_line_speed=800),
 }
 BED = PRINTERS["ender3v3se"]["bed"]  # only used by tools that import this module directly
 
@@ -296,41 +296,72 @@ def heaters_off(w):
     w("M107 ; fan off\n")
 
 
-def corner_flags(pl, closed, min_turn_deg):
-    """True for each vertex where the path turns by at least min_turn_deg."""
-    def turn(a, b, c):
-        v1 = (b[0] - a[0], b[1] - a[1])
-        v2 = (c[0] - b[0], c[1] - b[1])
-        l1, l2 = math.hypot(*v1), math.hypot(*v2)
-        if l1 < 1e-9 or l2 < 1e-9:
-            return 0.0
-        cosv = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))
-        return math.degrees(math.acos(cosv))
+def _turn_deg(a, b, c):
+    """How many degrees the path turns at b (0 = straight on, 180 = full U-turn)."""
+    v1 = (b[0] - a[0], b[1] - a[1])
+    v2 = (c[0] - b[0], c[1] - b[1])
+    l1, l2 = math.hypot(*v1), math.hypot(*v2)
+    if l1 < 1e-9 or l2 < 1e-9:
+        return 0.0
+    cosv = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))
+    return math.degrees(math.acos(cosv))
 
+
+def corner_flags(pl, closed, max_inside_deg):
+    """True for each vertex that is a pointy corner: the two lines meet at an inside
+    angle smaller than max_inside_deg (a square corner is 90, a spike is near 0)."""
+    min_turn = 180.0 - max_inside_deg
     n = len(pl)
     flags = [False] * n
     for i in range(1, n - 1):
-        flags[i] = turn(pl[i - 1], pl[i], pl[i + 1]) >= min_turn_deg
+        flags[i] = _turn_deg(pl[i - 1], pl[i], pl[i + 1]) > min_turn
     if closed and n > 3:
-        flags[0] = flags[-1] = turn(pl[-2], pl[0], pl[1]) >= min_turn_deg
+        flags[0] = flags[-1] = _turn_deg(pl[-2], pl[0], pl[1]) > min_turn
+    return flags
+
+
+def long_line_flags(pl, min_len, straight_deg=1.0):
+    """For each segment: True if it belongs to a straight run (consecutive vertices turning
+    less than straight_deg) whose total length is at least min_len mm."""
+    n = len(pl) - 1
+    flags = [False] * n
+    k = 0
+    while k < n:
+        j, total = k, math.dist(pl[k], pl[k + 1])
+        while j + 1 < n and _turn_deg(pl[j], pl[j + 1], pl[j + 2]) < straight_deg:
+            j += 1
+            total += math.dist(pl[j], pl[j + 1])
+        if total >= min_len:
+            for m in range(k, j + 1):
+                flags[m] = True
+        k = j + 1
     return flags
 
 
 def stroke_moves(pl, closed, args):
-    """[(x, y, feed)] for a stroke. Normal speed everywhere except `corner_dist` mm either
-    side of a sharp corner, where it drops to `corner_speed`. Extra points are only ever
-    inserted along existing segments, so the path itself is unchanged."""
-    draw, slow, d = args.draw_speed, args.corner_speed, args.corner_dist
-    if not slow or slow >= draw:
+    """[(x, y, feed)] for a stroke. Normal (fast) drawing speed, except:
+      * `corner_dist` mm either side of a pointy corner -> `corner_speed` (a lot slower)
+      * long straight lines (>= `long_line_length` mm) -> `long_line_speed`, because the
+        ink dries and the line comes out light when it's drawn fast.
+    Extra points are only ever inserted along existing segments, so the path itself is
+    unchanged."""
+    draw = args.draw_speed
+    slow, d = args.corner_speed, args.corner_dist
+    long_speed = args.long_line_speed
+    use_corner = bool(slow) and slow < draw
+    use_long = bool(long_speed) and long_speed < draw
+    if not (use_corner or use_long):
         return [(x, y, draw) for x, y in pl[1:]]
-    flags = corner_flags(pl, closed, args.corner_angle)
+    cflags = corner_flags(pl, closed, args.corner_angle) if use_corner else [False] * len(pl)
+    lflags = long_line_flags(pl, args.long_line_length) if use_long else [False] * (len(pl) - 1)
     moves = []
     for k in range(len(pl) - 1):
         a, b = pl[k], pl[k + 1]
-        s0, s1 = flags[k], flags[k + 1]
+        s0, s1 = cflags[k], cflags[k + 1]
+        base = long_speed if lflags[k] else draw
         length = math.dist(a, b)
         if not (s0 or s1):
-            moves.append((b[0], b[1], draw))
+            moves.append((b[0], b[1], base))
         elif length <= (d if s0 else 0) + (d if s1 else 0):
             moves.append((b[0], b[1], slow))
         else:
@@ -341,11 +372,38 @@ def stroke_moves(pl, closed, args):
                 moves.append((x, y, slow))
             if s1:
                 x, y = at(1 - d / length)
-                moves.append((x, y, draw))
+                moves.append((x, y, base))
                 moves.append((b[0], b[1], slow))
             else:
-                moves.append((b[0], b[1], draw))
+                moves.append((b[0], b[1], base))
     return moves
+
+
+def dedupe_polylines(polys, tol=0.01):
+    """Remove strokes that are exact duplicates of an earlier one (same points, same or
+    reversed direction, and for closed loops any starting point), so nothing is drawn twice.
+    Returns (kept, removed_count)."""
+    seen = set()
+    kept = []
+
+    def q(p):
+        return (round(p[0] / tol), round(p[1] / tol))
+
+    for pl, closed in polys:
+        pts = [q(p) for p in pl]
+        if closed and len(pts) > 2:
+            ring = pts[:-1]
+            s = min(range(len(ring)), key=lambda i: ring[i])
+            fwd = ring[s:] + ring[:s]
+            rev = fwd[:1] + fwd[:0:-1]
+            key = ("c", min(tuple(fwd), tuple(rev)))
+        else:
+            key = ("o", min(tuple(pts), tuple(pts[::-1])))
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append((pl, closed))
+    return kept, len(polys) - len(kept)
 
 
 def write_gcode(polys, args, out):
@@ -444,12 +502,20 @@ def main():
                     help="strokes whose ends are within this many mm are joined into one so the pen doesn't "
                          "lift between them; 0 = off, every stroke drawn separately (default: from --printer)")
     ap.add_argument("--corner-speed", type=int,
-                    help="feedrate mm/min used just before and after a sharp corner; 0 = off "
+                    help="feedrate mm/min used just before and after a pointy corner; 0 = off "
                          "(default: from --printer)")
-    ap.add_argument("--corner-angle", type=float, default=25.0,
-                    help="a vertex that turns the pen by at least this many degrees is a corner (default 25)")
+    ap.add_argument("--corner-angle", type=float, default=45.0,
+                    help="a corner is pointy if its inside angle is smaller than this many degrees "
+                         "(default 45; a square corner is 90)")
     ap.add_argument("--corner-dist", type=float, default=2.0,
-                    help="how many mm before and after a corner to slow down (default 2)")
+                    help="how many mm before and after a pointy corner to slow down (default 2)")
+    ap.add_argument("--long-line-speed", type=int,
+                    help="feedrate mm/min for long straight lines (ink dries if drawn fast); 0 = off "
+                         "(default: from --printer)")
+    ap.add_argument("--long-line-length", type=float, default=50.0,
+                    help="a straight line at least this many mm long counts as long (default 50)")
+    ap.add_argument("--keep-duplicates", action="store_true",
+                    help="don't remove strokes that duplicate another stroke")
     ap.add_argument("--z-mode", choices=["home", "paper"],
                     help="home = full G28 (probes Z). paper = the pen rests on the paper at start and "
                          "that height is Z-down; only X/Y are homed (default: from --printer)")
@@ -462,7 +528,7 @@ def main():
     args.bed = prof["bed"]
     placeholder_z = not prof["z_measured"] and args.z_up is None and args.z_down is None
     for key in ("work_w", "work_h", "z_up", "z_down", "z_mode", "draw_speed", "travel_speed", "z_speed",
-                "join_tol", "corner_speed"):
+                "join_tol", "corner_speed", "long_line_speed"):
         if getattr(args, key) is None:
             setattr(args, key, prof[key])
     if placeholder_z:
@@ -528,6 +594,9 @@ def main():
 
     if args.simplify > 0:
         polys = simplify_polylines(polys, args.simplify)
+    if not args.keep_duplicates:
+        polys, n_dup = dedupe_polylines(polys)
+        print(f"Removed {n_dup} duplicate strokes")
     if args.join_tol > 0:
         n_before = len(polys)
         polys = join_polylines(polys, args.join_tol)
