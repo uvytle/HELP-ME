@@ -522,6 +522,10 @@ def main():
     ap.add_argument("--no-pause", action="store_true",
                     help="skip the setup pause at the front-left corner before drawing starts")
     ap.add_argument("--flip-y", action="store_true", help="mirror Y (if your drawing comes out upside-down)")
+    ap.add_argument("--align-to", metavar="OTHER.dxf",
+                    help="use the lower-left corner of OTHER.dxf's drawing as (0, 0) instead of this file's "
+                         "own. For layers of one drawing, so a layer without corner marks isn't shifted "
+                         "to the corner")
     args = ap.parse_args()
 
     prof = PRINTERS[args.printer]
@@ -584,7 +588,21 @@ def main():
         w, h = (maxx - minx) * scale, (maxy - miny) * scale
     ox = args.origin_x + ((args.area_w - w) / 2 if args.center else 0)
     oy = args.origin_y + ((args.area_h - h) / 2 if args.center else 0)
-    polys = transform(polys, scale, ox - minx * scale, oy - miny * scale)
+    ref_x, ref_y = minx, miny
+    if args.align_to:
+        # Several DXFs that are layers of one drawing share a frame. Put (0, 0) at the
+        # lower-left corner of the reference file's drawing instead of this file's own, so
+        # a layer with fewer shapes (e.g. no corner marks) still lands where it belongs.
+        ref = ezdxf.readfile(args.align_to)
+        ref_polys = collect_polylines(ref.modelspace(), args.flatten / mm_per_unit)
+        if not ref_polys:
+            sys.exit(f"No drawable geometry found in --align-to file {args.align_to}")
+        if args.flip_y:
+            ref_polys = [([(x, -y) for x, y in pl], c) for pl, c in ref_polys]
+        ref_x, ref_y, _, _ = bounds(ref_polys)
+        print(f"Aligned to {Path(args.align_to).name}: this drawing's lower-left sits at "
+              f"({(minx - ref_x) * scale:.2f}, {(miny - ref_y) * scale:.2f}) mm")
+    polys = transform(polys, scale, ox - ref_x * scale, oy - ref_y * scale)
 
     fx0, fy0, fx1, fy1 = bounds(polys)
     if fx0 < rx0 - 1e-6 or fy0 < ry0 - 1e-6 or fx1 > rx1 + 1e-6 or fy1 > ry1 + 1e-6:
