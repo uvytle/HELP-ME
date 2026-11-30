@@ -1,0 +1,24 @@
+{
+  "cli_version": "0.10.6",
+  "checkpoint_id": "01M8P6GCAY1NM6F3KV5Y1GWHE7",
+  "strategy": "manual-commit",
+  "branch": "claude/pen-plotter-align-to",
+  "checkpoints_count": 6,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 332595,
+    "cache_read_tokens": 7299277,
+    "output_tokens": 11468,
+    "api_call_count": 23
+  }
+}

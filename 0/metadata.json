@@ -1,0 +1,128 @@
+{
+  "cli_version": "0.10.6",
+  "checkpoint_id": "01M8P6GCAY1NM6F3KV5Y1GWHE7",
+  "session_id": "f9b2e7f7-2abc-49c4-a321-f351d96ea344",
+  "strategy": "manual-commit",
+  "created_at": "2026-11-30T12:22:38.5236614Z",
+  "branch": "claude/pen-plotter-align-to",
+  "checkpoints_count": 6,
+  "save_step_count": 10,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-5",
+  "turn_id": "092b0b6ec9b6",
+  "checkpoint_transcript_start": 1748,
+  "transcript_lines_at_start": 1748,
+  "compact_transcript_start": 207,
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 332595,
+    "cache_read_tokens": 7299277,
+    "output_tokens": 11468,
+    "api_call_count": 23
+  },
+  "session_metrics": {
+    "turn_count": 12
+  },
+  "prompt_attributions": [
+    {
+      "checkpoint_number": 1,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0
+    },
+    {
+      "checkpoint_number": 2,
+      "user_lines_added": 3330,
+      "user_lines_removed": 3330,
+      "agent_lines_added": 651,
+      "agent_lines_removed": 328,
+      "user_added_per_file": {
+        "docs/DECISIONS.md": 206,
+        "scripts/us-fiber-network/README.md": 211,
+        "scripts/us-fiber-network/sources/arcgis_fiber.py": 372,
+        "scripts/us-fiber-network/sources/arcgis_fiber_catalog.csv": 1506,
+        "scripts/us-fiber-network/sources/carrier_files.py": 168,
+        "scripts/us-fiber-network/sources/carrier_maps.py": 262,
+        "scripts/us-fiber-network/sources/publishers.py": 241,
+        "scripts/us-fiber-network/tools/infer_idwy_routes.py": 130,
+        "scripts/us-fiber-network/tools/infer_ne_routes.py": 234
+      },
+      "user_removed_per_file": {
+        "docs/DECISIONS.md": 206,
+        "scripts/us-fiber-network/README.md": 211,
+        "scripts/us-fiber-network/sources/arcgis_fiber.py": 372,
+        "scripts/us-fiber-network/sources/arcgis_fiber_catalog.csv": 1506,
+        "scripts/us-fiber-network/sources/carrier_files.py": 168,
+        "scripts/us-fiber-network/sources/carrier_maps.py": 262,
+        "scripts/us-fiber-network/sources/publishers.py": 241,
+        "scripts/us-fiber-network/tools/infer_idwy_routes.py": 130,
+        "scripts/us-fiber-network/tools/infer_ne_routes.py": 234
+      }
+    },
+    {
+      "checkpoint_number": 3,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 4,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 5,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 6,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 7,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 8,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 9,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 10,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    },
+    {
+      "checkpoint_number": 11,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 3981,
+      "agent_lines_removed": 3658
+    }
+  ]
+}
