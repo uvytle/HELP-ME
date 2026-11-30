@@ -85,3 +85,9 @@ Perimeter files: `python dxf_to_gcode.py --printer cr10 --perimeter` writes
 `pen_perimeter_cr10.gcode/.dxf`.
 Home the pen clear of the bed first: with a pen sticking out below the nozzle, X/Y homing
 at low Z can drag it across the paper.
+
+## Layers of one drawing (`--align-to`)
+Every file is placed so its drawing's lower-left corner is (0, 0). That's right when each layer
+has the same corner marks, but a layer without them (e.g. `str_orange.dxf`) would be shifted to the
+corner and no longer line up with the others. Pass any file from the same set to keep the shared frame:
+`python dxf_to_gcode.py --printer cr10 str_orange.dxf --align-to str_blk.dxf`
